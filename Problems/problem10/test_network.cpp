@@ -248,3 +248,56 @@ TEST_CASE("Network: Test VoltageDivider", "[network]")
   REQUIRE(compare_double(div.get_resistor_voltage(0), 0));
   REQUIRE(compare_double(div.get_loop_current(), 0.03));
 }
+
+// CurrentDivider tests
+TEST_CASE("Network: Test CurrentDivider", "[network]")
+{
+  double res[] = {15000, 75000};
+  CurrentDivider div(0.006, res, 2);
+
+  // check the initial circuit
+  REQUIRE(div.get_num_resistors() == 2);
+  REQUIRE(div.get_num_nodes() == 2);
+  REQUIRE(div.get_num_components() == 3);
+  REQUIRE(compare_double(div.get_source_current(), 0.006));
+  REQUIRE(compare_double(div.get_resistance(0), 15000));
+  REQUIRE(compare_double(div.get_resistance(1), 75000));
+  REQUIRE(compare_double(div.get_resistor_voltage(), 75));
+  REQUIRE(compare_double(div.get_resistor_current(0), 0.005));
+  REQUIRE(compare_double(div.get_resistor_current(1), 0.001));
+  REQUIRE(compare_double(div.get_node_voltage(0), 0));
+  REQUIRE(compare_double(div.get_node_voltage(1), 75));
+
+  // change the source and resistance
+  div.set_source_current(0.012);
+  REQUIRE(compare_double(div.get_resistor_voltage(), 150));
+  REQUIRE(compare_double(div.get_resistor_current(0), 0.010));
+  div.set_resistance(1, 15000);
+  REQUIRE(compare_double(div.get_resistance(1), 15000));
+  REQUIRE(compare_double(div.get_resistor_voltage(), 90));
+  REQUIRE(compare_double(div.get_resistor_current(0), 0.006));
+  REQUIRE(compare_double(div.get_resistor_current(1), 0.006));
+
+  // invalid arguments and indexes
+  REQUIRE_THROWS_AS(CurrentDivider(0.006, res, 0), std::invalid_argument);
+  double bad_res[] = {15000, -75000};
+  REQUIRE_THROWS_AS(CurrentDivider(0.006, bad_res, 2), std::invalid_argument);
+  REQUIRE_THROWS_AS(div.get_resistance(-1), std::out_of_range);
+  REQUIRE_THROWS_AS(div.get_resistance(2), std::out_of_range);
+  REQUIRE_THROWS_AS(div.get_resistor_current(-1), std::out_of_range);
+  REQUIRE_THROWS_AS(div.get_resistor_current(2), std::out_of_range);
+  REQUIRE_THROWS_AS(div.set_resistance(-1, 100), std::out_of_range);
+  REQUIRE_THROWS_AS(div.set_resistance(2, 100), std::out_of_range);
+  REQUIRE_THROWS_AS(div.set_resistance(0, -1), std::invalid_argument);
+  REQUIRE(compare_double(div.get_resistance(0), 15000));
+
+  // one resistor and a short circuit
+  double single[] = {1000};
+  CurrentDivider one(0.006, single, 1);
+  REQUIRE(compare_double(one.get_resistor_voltage(), 6));
+  REQUIRE(compare_double(one.get_resistor_current(0), 0.006));
+  div.set_resistance(0, 0);
+  REQUIRE(compare_double(div.get_resistor_voltage(), 0));
+  REQUIRE(compare_double(div.get_resistor_current(1), 0));
+  REQUIRE_THROWS_AS(div.get_resistor_current(0), std::logic_error);
+}

@@ -8,7 +8,8 @@
 class CurrentDivider : public Network
 {
 private:
-  // TODO: little to no here, only add private ones when necessary
+  void update_node_voltages();
+  void check_resistor_idx(int idx) const;
 
 public:
   CurrentDivider(double c, double res[], int num_res);
