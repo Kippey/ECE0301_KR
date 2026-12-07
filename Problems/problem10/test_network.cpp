@@ -195,26 +195,56 @@ TEST_CASE("Network: Test overriding and dynamic binding", "[network]")
   delete c_ptr2;
 }
 
-// Write your own test cases here.
+// VoltageDivider tests
+TEST_CASE("Network: Test VoltageDivider", "[network]")
+{
+  double res[] = {200, 400};
+  VoltageDivider div(6, res, 2);
 
-// Uncomment these partial test cases when you are ready to test the dividers.
+  // check the initial circuit
+  REQUIRE(div.get_num_resistors() == 2);
+  REQUIRE(div.get_num_nodes() == 3);
+  REQUIRE(div.get_num_components() == 3);
+  REQUIRE(compare_double(div.get_source_voltage(), 6));
+  REQUIRE(compare_double(div.get_resistance(0), 200));
+  REQUIRE(compare_double(div.get_resistance(1), 400));
+  REQUIRE(compare_double(div.get_loop_current(), 0.01));
+  REQUIRE(compare_double(div.get_resistor_voltage(0), 2));
+  REQUIRE(compare_double(div.get_resistor_voltage(1), 4));
+  REQUIRE(compare_double(div.get_node_voltage(0), 0));
+  REQUIRE(compare_double(div.get_node_voltage(1), 6));
+  REQUIRE(compare_double(div.get_node_voltage(2), 4));
 
-// TEST_CASE("Network: Test VoltageDivider", "[network]")
-// {
-//   double voltage = 5.0;
-//   const int num = 2;
-//   double res[num] = {200, 400};
-//   VoltageDivider div(voltage, res, num);
+  // change the source and resistance
+  div.set_source_voltage(12);
+  REQUIRE(compare_double(div.get_loop_current(), 0.02));
+  REQUIRE(compare_double(div.get_resistor_voltage(0), 4));
+  REQUIRE(compare_double(div.get_node_voltage(2), 8));
+  div.set_resistance(0, 400);
+  REQUIRE(compare_double(div.get_resistance(0), 400));
+  REQUIRE(compare_double(div.get_loop_current(), 0.015));
+  REQUIRE(compare_double(div.get_resistor_voltage(0), 6));
+  REQUIRE(compare_double(div.get_resistor_voltage(1), 6));
 
-//   // TODO
-// }
+  // invalid arguments and indexes
+  REQUIRE_THROWS_AS(VoltageDivider(6, res, 0), std::invalid_argument);
+  double bad_res[] = {-200, 400};
+  REQUIRE_THROWS_AS(VoltageDivider(6, bad_res, 2), std::invalid_argument);
+  REQUIRE_THROWS_AS(div.get_resistance(-1), std::out_of_range);
+  REQUIRE_THROWS_AS(div.get_resistance(2), std::out_of_range);
+  REQUIRE_THROWS_AS(div.get_resistor_voltage(-1), std::out_of_range);
+  REQUIRE_THROWS_AS(div.get_resistor_voltage(2), std::out_of_range);
+  REQUIRE_THROWS_AS(div.set_resistance(-1, 100), std::out_of_range);
+  REQUIRE_THROWS_AS(div.set_resistance(2, 100), std::out_of_range);
+  REQUIRE_THROWS_AS(div.set_resistance(0, -1), std::invalid_argument);
+  REQUIRE(compare_double(div.get_resistance(0), 400));
 
-// TEST_CASE("Network: Test CurrentDivider", "[network]")
-// {
-//   double current = 0.006;
-//   const int num = 2;
-//   double res[num] = {15000, 75000};
-//   CurrentDivider div(current, res, num);
-
-//   // TODO
-// }
+  // one resistor and a zero resistance in series
+  double single[] = {300};
+  VoltageDivider one(6, single, 1);
+  REQUIRE(compare_double(one.get_loop_current(), 0.02));
+  REQUIRE(compare_double(one.get_resistor_voltage(0), 6));
+  div.set_resistance(0, 0);
+  REQUIRE(compare_double(div.get_resistor_voltage(0), 0));
+  REQUIRE(compare_double(div.get_loop_current(), 0.03));
+}
