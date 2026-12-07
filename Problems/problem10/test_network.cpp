@@ -301,3 +301,62 @@ TEST_CASE("Network: Test CurrentDivider", "[network]")
   REQUIRE(compare_double(div.get_resistor_current(1), 0));
   REQUIRE_THROWS_AS(div.get_resistor_current(0), std::logic_error);
 }
+
+// PracticalVsCircuit tests
+TEST_CASE("Network: Test PracticalVsCircuit", "[network]")
+{
+  PracticalVsCircuit circuit(12, 1000, 2000);
+
+  // check the initial terminal voltage and load power
+  REQUIRE(circuit.get_num_resistors() == 2);
+  REQUIRE(compare_double(circuit.get_source_voltage(), 8));
+  REQUIRE(compare_double(circuit.get_load_power(), 0.032));
+  circuit.set_load(3000);
+  REQUIRE(compare_double(circuit.get_source_voltage(), 9));
+  REQUIRE(compare_double(circuit.get_load_power(), 0.027));
+
+  // maximum power when load resistance matches source resistance
+  REQUIRE(circuit.maximum_power_transfer(1000));
+  REQUIRE(compare_double(circuit.get_resistance(1), 1000));
+  REQUIRE(compare_double(circuit.get_load_power(), 0.036));
+  REQUIRE_FALSE(circuit.maximum_power_transfer(2000));
+  REQUIRE(compare_double(circuit.get_resistance(1), 2000));
+  REQUIRE(compare_double(circuit.get_load_power(), 0.032));
+
+  // inherited setters must use the ideal source voltage
+  circuit.set_source_voltage(24);
+  REQUIRE(compare_double(circuit.get_source_voltage(), 16));
+  circuit.set_load(1000);
+  REQUIRE(compare_double(circuit.get_source_voltage(), 12));
+  REQUIRE(compare_double(circuit.get_load_power(), 0.144));
+
+  // negative resistance is not allowed
+  REQUIRE_THROWS_AS(PracticalVsCircuit(12, -1000, 2000), std::invalid_argument);
+  REQUIRE_THROWS_AS(PracticalVsCircuit(12, 1000, -2000), std::invalid_argument);
+  REQUIRE_THROWS_AS(circuit.set_load(-1), std::invalid_argument);
+  REQUIRE_THROWS_AS(circuit.maximum_power_transfer(-1), std::invalid_argument);
+}
+
+TEST_CASE("Network: Test PracticalVsCircuit binding", "[network]")
+{
+  VoltageDivider *ptr = new PracticalVsCircuit(12, 1000, 2000);
+
+  // dynamic binding calls the derived version, static binding calls the base version
+  double terminal_voltage = ptr->get_source_voltage();
+  double ideal_voltage = ptr->VoltageDivider::get_source_voltage();
+  delete ptr;
+  REQUIRE(compare_double(terminal_voltage, 8));
+  REQUIRE(compare_double(ideal_voltage, 12));
+
+  Network *net = new PracticalVsCircuit(12, 1000, 2000);
+  double node_voltage = net->get_node_voltage(2);
+  delete net;
+  REQUIRE(compare_double(node_voltage, 8));
+
+  // virtual methods work through both a base reference and pointer
+  Resistor r;
+  Component &ref = r;
+  Component *r_ptr = &r;
+  REQUIRE_THROWS_AS(ref.set_value(-1), std::invalid_argument);
+  REQUIRE_THROWS_AS(r_ptr->set_value(-1), std::invalid_argument);
+}
