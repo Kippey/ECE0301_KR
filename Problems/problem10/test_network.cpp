@@ -360,3 +360,95 @@ TEST_CASE("Network: Test PracticalVsCircuit binding", "[network]")
   REQUIRE_THROWS_AS(ref.set_value(-1), std::invalid_argument);
   REQUIRE_THROWS_AS(r_ptr->set_value(-1), std::invalid_argument);
 }
+
+
+
+
+
+
+
+TEST_CASE("checkoff: swapping 2 of them", "[network]")
+{
+  double res[] = {100, 200, 300, 400};
+  VoltageDivider div(20, res, 4);
+
+  // save the values before we swap them
+  double v3 = div.get_resistor_voltage(2);
+  double v4 = div.get_resistor_voltage(3);
+  double n2 = div.get_node_voltage(2);
+  double n3 = div.get_node_voltage(3);
+  double n4 = div.get_node_voltage(4);
+  double current = div.get_loop_current();
+
+  // swap the first 2 resistors
+  div.set_resistance(0, 200);
+  div.set_resistance(1, 100);
+
+  // make sure these values didn't change
+  REQUIRE(compare_double(v3, div.get_resistor_voltage(2)));
+  REQUIRE(compare_double(v4, div.get_resistor_voltage(3)));
+  REQUIRE(compare_double(n3, div.get_node_voltage(3)));
+  REQUIRE(compare_double(n4, div.get_node_voltage(4)));
+  REQUIRE(compare_double(current, div.get_loop_current()));
+
+  // node 2 should change
+  REQUIRE_FALSE(compare_double(n2, div.get_node_voltage(2)));
+}
+
+
+
+
+
+class Potentiometer : public VoltageDivider {
+private:
+  double total_res; 
+
+public:
+  Potentiometer(double vs, double rt, double k) : VoltageDivider(vs, std::vector<double>{(1 - k) * rt, k * rt}.data(), 2)
+  // vs is source voltage
+  // rt is total resistance
+  // k is the potentiometer wiper position
+  
+  // voltage divider with 2 resistors
+  // (1 - k) * rt for top resistor
+  // k * rt for bottom resistor
+  {
+      total_res = rt;
+  }
+
+  void set_wiper(double k)
+  {
+    if ( k < 0 || k > 1 ) {
+      throw std::invalid_argument("invalid wiper position");
+    }
+
+    // change both resistances as the wiper is moving
+    if ( k == 1 ) { 
+      // check the edge case of 1, bottom resistor gets all of it
+      set_resistance( 1, k * total_res );
+      set_resistance( 0, 0 );
+
+    } else { 
+      // this is the normal case, calc each resistor
+      set_resistance( 0, (1 - k) * total_res );
+      set_resistance( 1, k * total_res );
+    }
+  }
+
+  double get_output_voltage() const
+  {
+    return get_resistor_voltage(1);
+  }
+};
+
+
+//Part C
+TEST_CASE("Checkoff 10 Task C: Potentiometer", "[checkoff]") {
+  Potentiometer pot(10.0, 10000, 0.25);
+  REQUIRE(std::abs(pot.get_output_voltage() - 2.5) < 1e-9);
+  pot.set_wiper(0.6);
+  REQUIRE(std::abs(pot.get_output_voltage() - 6.0) < 1e-9);
+  REQUIRE(std::abs(pot.get_loop_current() - 0.001) < 1e-9);
+  pot.set_wiper(1.0);
+  REQUIRE(std::abs(pot.get_output_voltage() - 10.0) < 1e-9);
+}
